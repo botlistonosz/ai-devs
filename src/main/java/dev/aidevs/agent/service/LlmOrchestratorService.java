@@ -66,41 +66,41 @@ public class LlmOrchestratorService {
         }
     }
 
-    public ChatResponseDTO processUserMessage(String userText) {
-        // Initialize system prompt if this is the first message
-        if (chatSessionService.getMessages().isEmpty()) {
-            logger.info("Initializing system prompt for new session");
-            chatSessionService.addMessage(new SystemMessage(systemPromptText));
+    public ChatResponseDTO processUserMessage(String sessionId, String userText) {
+        // Initialize system prompt if this is the first message for this session
+        if (chatSessionService.getMessages(sessionId).isEmpty()) {
+            logger.info("Initializing system prompt for new session: {}", sessionId);
+            chatSessionService.addMessage(sessionId, new SystemMessage(systemPromptText));
         }
 
         // Add user message
-        logger.info("User message: {}", userText);
-        chatSessionService.addMessage(new UserMessage(userText));
+        logger.info("User message [session: {}]: {}", sessionId, userText);
+        chatSessionService.addMessage(sessionId, new UserMessage(userText));
 
-        return advanceAgentLoop();
+        return advanceAgentLoop(sessionId);
     }
 
-    public ChatResponseDTO handleToolApproval(String callId, String functionName, JsonNode result) {
-        logger.info("Tool approval received for '{}' (callId: {}), result: {}", functionName, callId, result);
+    public ChatResponseDTO handleToolApproval(String sessionId, String callId, String functionName, JsonNode result) {
+        logger.info("Tool approval [session: {}] for '{}' (callId: {}), result: {}", sessionId, functionName, callId, result);
         // Append the tool result back to the LLM memory
         ToolResponse toolResponse = new ToolResponse(callId, functionName, result.toString());
-        chatSessionService.addMessage(new ToolResponseMessage(List.of(toolResponse)));
+        chatSessionService.addMessage(sessionId, new ToolResponseMessage(List.of(toolResponse)));
         
         // Let the LLM continue reasoning based on the tool result
-        return advanceAgentLoop();
+        return advanceAgentLoop(sessionId);
     }
     
-    public ChatResponseDTO handleToolRejection(String callId, String functionName) {
-        logger.info("Tool rejection received for '{}' (callId: {})", functionName, callId);
+    public ChatResponseDTO handleToolRejection(String sessionId, String callId, String functionName) {
+        logger.info("Tool rejection [session: {}] for '{}' (callId: {})", sessionId, functionName, callId);
         // Feed back to the LLM that the user rejected the operation
         ToolResponse toolResponse = new ToolResponse(callId, functionName, "{\"error\": \"User explicitly REJECTED this tool execution.\"}");
-        chatSessionService.addMessage(new ToolResponseMessage(List.of(toolResponse)));
+        chatSessionService.addMessage(sessionId, new ToolResponseMessage(List.of(toolResponse)));
         
-        return advanceAgentLoop();
+        return advanceAgentLoop(sessionId);
     }
 
-    private ChatResponseDTO advanceAgentLoop() {
-        List<Message> currentHistory = new ArrayList<>(chatSessionService.getMessages());
+    private ChatResponseDTO advanceAgentLoop(String sessionId) {
+        List<Message> currentHistory = new ArrayList<>(chatSessionService.getMessages(sessionId));
 
         Set<String> toolNames = toolRegistryService.getAvailableToolNames();
         
@@ -112,15 +112,15 @@ public class LlmOrchestratorService {
                 .build();
 
         Prompt prompt = new Prompt(currentHistory, options);
-        logger.info("Sending request to LLM ({} messages in context, {} tools available)...", 
-                currentHistory.size(), toolNames.size());
+        logger.info("Sending request to LLM [session: {}] ({} messages, {} tools)...", 
+                sessionId, currentHistory.size(), toolNames.size());
         
         ChatResponse response = chatModel.call(prompt);
         Generation generation = response.getResult();
         AssistantMessage assistantMessage = generation.getOutput();
         
         // Add assistant's response to memory
-        chatSessionService.addMessage(assistantMessage);
+        chatSessionService.addMessage(sessionId, assistantMessage);
 
         // Check if the LLM wants to call a tool (intercepted via proxy)
         if (assistantMessage.hasToolCalls()) {
@@ -128,10 +128,10 @@ public class LlmOrchestratorService {
                 .map(call -> {
                     try {
                         JsonNode argsNode = objectMapper.readTree(call.arguments());
-                        logger.info("LLM requested tool call: {} with args: {}", call.name(), argsNode);
+                        logger.info("LLM requested tool call [session: {}]: {} with args: {}", sessionId, call.name(), argsNode);
                         return new ToolCallRequest(call.id(), call.name(), argsNode);
                     } catch (Exception e) {
-                        logger.error("Failed to parse tool arguments for {}: {}", call.name(), call.arguments(), e);
+                        logger.error("Failed to parse tool arguments for {} [session: {}]: {}", call.name(), sessionId, call.arguments(), e);
                         return new ToolCallRequest(call.id(), call.name(), objectMapper.createObjectNode());
                     }
                 })
@@ -141,7 +141,7 @@ public class LlmOrchestratorService {
         }
 
         // Final text answer
-        logger.info("LLM provided text response: {}", assistantMessage.getText());
+        logger.info("LLM provided text response [session: {}]: {}", sessionId, assistantMessage.getText());
         return new ChatResponseDTO("TEXT", assistantMessage.getText(), null);
     }
 }

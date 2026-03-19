@@ -25,6 +25,8 @@ public class ChatController {
     private final ChatSessionService chatSessionService;
     private final String taskName;
 
+    private static final String DEFAULT_SESSION = "default-session";
+
     public ChatController(LlmOrchestratorService llmOrchestratorService, 
                           ToolRegistryService toolRegistryService,
                           ChatSessionService chatSessionService,
@@ -42,7 +44,7 @@ public class ChatController {
             return ResponseEntity.badRequest().build();
         }
         logger.info("Received user message: {}", message);
-        return ResponseEntity.ok(llmOrchestratorService.processUserMessage(message));
+        return ResponseEntity.ok(llmOrchestratorService.processUserMessage(DEFAULT_SESSION, message));
     }
 
     @PostMapping("/chat/tool/approve")
@@ -53,7 +55,7 @@ public class ChatController {
         JsonNode toolResult = toolRegistryService.executeTool(request.functionName(), request.arguments());
         
         // 2. Feed the result back to the LLM
-        return ResponseEntity.ok(llmOrchestratorService.handleToolApproval(request.callId(), request.functionName(), toolResult));
+        return ResponseEntity.ok(llmOrchestratorService.handleToolApproval(DEFAULT_SESSION, request.callId(), request.functionName(), toolResult));
     }
     
     @PostMapping("/chat/tool/reject")
@@ -61,13 +63,13 @@ public class ChatController {
         logger.info("User REJECTED tool execution: {}", request.functionName());
         
         // Feed rejection back to LLM
-        return ResponseEntity.ok(llmOrchestratorService.handleToolRejection(request.callId(), request.functionName()));
+        return ResponseEntity.ok(llmOrchestratorService.handleToolRejection(DEFAULT_SESSION, request.callId(), request.functionName()));
     }
 
     @PostMapping("/chat/reset")
     public ResponseEntity<Void> resetChat() {
         logger.info("Resetting chat session memory.");
-        chatSessionService.clear();
+        chatSessionService.clear(DEFAULT_SESSION);
         return ResponseEntity.ok().build();
     }
 
