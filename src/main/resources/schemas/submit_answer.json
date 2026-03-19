@@ -1,0 +1,17 @@
+{
+  "type": "function",
+  "function": {
+    "name": "submit_answer",
+    "description": "Submits the final answer for the current task to the verification endpoint.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "description": "The answer to submit for verification. Can be a string, number, array, or object serialized as a string."
+        }
+      },
+      "required": ["answer"]
+    }
+  }
+}

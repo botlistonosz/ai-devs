@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Agent</title>
+    <!-- Modern Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar for Tools -->
+        <aside class="sidebar glass-panel">
+            <div class="sidebar-header">
+                <h2>🛠️ Available Tools</h2>
+                <p>Features registered with the agent</p>
+            </div>
+            <ul id="tools-list" class="tools-list">
+                <!-- Tools loaded dynamically -->
+                <li class="skeleton-tool"></li>
+                <li class="skeleton-tool"></li>
+                <li class="skeleton-tool"></li>
+            </ul>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="chat-wrapper">
+            <div class="chat-header glass-panel">
+                <h1 id="agent-title">AI Agent</h1>
+                <button id="reset-btn" class="btn-secondary" title="Reset Session">↺ Reset</button>
+            </div>
+            
+            <div id="chat-history" class="chat-history glass-panel">
+                <div class="message system-msg">
+                    <div class="msg-content">Hello! I am your AI agent. I have access to tools to help you. How can I help?</div>
+                </div>
+            </div>
+
+            <div class="chat-input-area glass-panel">
+                <form id="chat-form">
+                    <input type="text" id="user-input" placeholder="Type your instruction..." autocomplete="off" required>
+                    <button type="submit" id="send-btn" class="btn-primary">Send</button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
