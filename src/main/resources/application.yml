@@ -16,6 +16,8 @@ server:
 agent:
   system-prompt-path: prompts/system_prompt.txt
   task-name: ""
+  max-iterations: 15
+  api-token: ${AI_DEV_API_TOKEN}
 
 logging:
   level:

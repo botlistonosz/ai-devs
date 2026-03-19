@@ -39,17 +39,23 @@ public class LlmOrchestratorService {
     private final ChatSessionService chatSessionService;
     private final ToolRegistryService toolRegistryService;
     private final ObjectMapper objectMapper;
+    private final int maxIterations;
+    private final String apiToken;
     private String systemPromptText;
 
     public LlmOrchestratorService(ChatModel chatModel, 
                                   ChatSessionService chatSessionService, 
                                   ToolRegistryService toolRegistryService,
                                   ObjectMapper objectMapper,
-                                  @Value("${agent.system-prompt-path:prompts/system_prompt.txt}") String systemPromptPath) {
+                                  @Value("${agent.system-prompt-path:prompts/system_prompt.txt}") String systemPromptPath,
+                                  @Value("${agent.max-iterations:15}") int maxIterations,
+                                  @Value("${agent.api-token:}") String apiToken) {
         this.chatModel = chatModel;
         this.chatSessionService = chatSessionService;
         this.toolRegistryService = toolRegistryService;
         this.objectMapper = objectMapper;
+        this.maxIterations = maxIterations;
+        this.apiToken = apiToken;
         loadSystemPrompt(systemPromptPath);
     }
 
@@ -76,6 +82,9 @@ public class LlmOrchestratorService {
         // Add user message
         logger.info("User message [session: {}]: {}", sessionId, userText);
         chatSessionService.addMessage(sessionId, new UserMessage(userText));
+        
+        // Reset iterations for a new user request
+        chatSessionService.resetIterations(sessionId);
 
         return advanceAgentLoop(sessionId);
     }
@@ -100,6 +109,12 @@ public class LlmOrchestratorService {
     }
 
     private ChatResponseDTO advanceAgentLoop(String sessionId) {
+        int iterations = chatSessionService.incrementIterations(sessionId);
+        if (iterations > maxIterations) {
+            logger.warn("[RULE: Agent Loop] Max iterations ({}) exceeded for session: {}", maxIterations, sessionId);
+            return new ChatResponseDTO("ERROR", "Error: Maximum agent iterations reached. Transitioning to manual control.", null);
+        }
+
         List<Message> currentHistory = new ArrayList<>(chatSessionService.getMessages(sessionId));
 
         Set<String> toolNames = toolRegistryService.getAvailableToolNames();
@@ -111,11 +126,35 @@ public class LlmOrchestratorService {
                 .proxyToolCalls(true)
                 .build();
 
-        Prompt prompt = new Prompt(currentHistory, options);
-        logger.info("Sending request to LLM [session: {}] ({} messages, {} tools)...", 
+        // [REASONING] Goal: Perform the next step in the agent reasoning loop.
+        // We need to decide whether to continue calling tools or provide a final answer.
+        logger.info("[REASONING] Session {}: Deciding next balanced step. History size: {}, Available tools: {}", 
                 sessionId, currentHistory.size(), toolNames.size());
+
+        Prompt prompt = new Prompt(currentHistory, options);
+        
+        // [RULE: LLM Logging] Log rendered prompt (full history)
+        try {
+            String fullPrompt = currentHistory.stream()
+                    .map(m -> "[" + m.getMessageType() + "]: " + m.getText())
+                    .collect(Collectors.joining("\n---\n"));
+            logger.debug("--- [FULL PROMPT START] ---\n{}\n--- [FULL PROMPT END] ---", fullPrompt);
+        } catch (Exception e) {
+            logger.warn("Failed to log full prompt: {}", e.getMessage());
+        }
+
+        logger.info("Sending request to LLM [session: {}]...", sessionId);
         
         ChatResponse response = chatModel.call(prompt);
+        
+        // [RULE: LLM Logging] Log full JSON response
+        try {
+            String jsonResponse = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(response);
+            logger.debug("--- [FULL LLM RESPONSE START] ---\n{}\n--- [FULL LLM RESPONSE END] ---", jsonResponse);
+        } catch (Exception e) {
+            logger.warn("Failed to log full JSON response: {}", e.getMessage());
+        }
+
         Generation generation = response.getResult();
         AssistantMessage assistantMessage = generation.getOutput();
         
