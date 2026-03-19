@@ -5,7 +5,7 @@
 - Currently taking a course with various exercises.
 
 **Technical Preferences:**
-- **Primary Language:** Python
+- **Primary Language:** Java 21
 - **Code Style Focus:** Code must be clear, readable, and easy to understand primarily. Avoid overly clever or premature optimizations if it hurts readability.
 
 **Interaction Guidelines:**
@@ -22,4 +22,5 @@
 **API Keys & Environment Variables:**
 - **OpenRouter API Key:** Stored in the environment variable `AI_DEV_OPENROUTER_API_TOKEN`. Use this is shown for the OpenRouter API key.
 - **AI_DEVs Course API Key:** Stored in the environment variable `AI_DEV_API_TOKEN`. Use this whenever a placeholder like `tutaj-twój-klucz` or similar is shown for the AI_DEVs/course API key.
+- **Bot Email Address:** Use `botlistonosz@gmail.com` whenever an email address is required in exercises or learning context.
 - Never hardcode API keys in source files. Always read them from environment variables

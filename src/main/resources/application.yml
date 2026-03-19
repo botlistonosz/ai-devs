@@ -12,7 +12,7 @@ spring:
 server:
   port: 8080
 
-# Agent configuration — task modules can override these
+# Generic agent configuration defaults
 agent:
   system-prompt-path: prompts/system_prompt.txt
   task-name: ""
