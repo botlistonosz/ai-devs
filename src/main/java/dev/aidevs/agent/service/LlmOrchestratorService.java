@@ -34,28 +34,25 @@ import java.util.stream.Collectors;
 @Service
 public class LlmOrchestratorService {
     private static final Logger logger = LoggerFactory.getLogger(LlmOrchestratorService.class);
-    
+
     private final ChatModel chatModel;
     private final ChatSessionService chatSessionService;
     private final ToolRegistryService toolRegistryService;
     private final ObjectMapper objectMapper;
     private final int maxIterations;
-    private final String apiToken;
     private String systemPromptText;
 
-    public LlmOrchestratorService(ChatModel chatModel, 
-                                  ChatSessionService chatSessionService, 
-                                  ToolRegistryService toolRegistryService,
-                                  ObjectMapper objectMapper,
-                                  @Value("${agent.system-prompt-path:prompts/system_prompt.txt}") String systemPromptPath,
-                                  @Value("${agent.max-iterations:15}") int maxIterations,
-                                  @Value("${agent.api-token:}") String apiToken) {
+    public LlmOrchestratorService(ChatModel chatModel,
+            ChatSessionService chatSessionService,
+            ToolRegistryService toolRegistryService,
+            ObjectMapper objectMapper,
+            @Value("${agent.system-prompt-path:prompts/system_prompt.txt}") String systemPromptPath,
+            @Value("${agent.max-iterations:15}") int maxIterations) {
         this.chatModel = chatModel;
         this.chatSessionService = chatSessionService;
         this.toolRegistryService = toolRegistryService;
         this.objectMapper = objectMapper;
         this.maxIterations = maxIterations;
-        this.apiToken = apiToken;
         loadSystemPrompt(systemPromptPath);
     }
 
@@ -82,7 +79,7 @@ public class LlmOrchestratorService {
         // Add user message
         logger.info("User message [session: {}]: {}", sessionId, userText);
         chatSessionService.addMessage(sessionId, new UserMessage(userText));
-        
+
         // Reset iterations for a new user request
         chatSessionService.resetIterations(sessionId);
 
@@ -90,21 +87,25 @@ public class LlmOrchestratorService {
     }
 
     public ChatResponseDTO handleToolApproval(String sessionId, String callId, String functionName, JsonNode result) {
-        logger.info("Tool approval [session: {}] for '{}' (callId: {}), result: {}", sessionId, functionName, callId, result);
+        logger.info("Tool approval [session: {}] for '{}' (callId: {}), result: {}", sessionId, functionName, callId,
+                result);
         // Append the tool result back to the LLM memory
         ToolResponse toolResponse = new ToolResponse(callId, functionName, result.toString());
-        chatSessionService.addMessage(sessionId, new ToolResponseMessage(List.of(toolResponse)));
-        
+        chatSessionService.addMessage(sessionId,
+                ToolResponseMessage.builder().responses(List.of(toolResponse)).build());
+
         // Let the LLM continue reasoning based on the tool result
         return advanceAgentLoop(sessionId);
     }
-    
+
     public ChatResponseDTO handleToolRejection(String sessionId, String callId, String functionName) {
         logger.info("Tool rejection [session: {}] for '{}' (callId: {})", sessionId, functionName, callId);
         // Feed back to the LLM that the user rejected the operation
-        ToolResponse toolResponse = new ToolResponse(callId, functionName, "{\"error\": \"User explicitly REJECTED this tool execution.\"}");
-        chatSessionService.addMessage(sessionId, new ToolResponseMessage(List.of(toolResponse)));
-        
+        ToolResponse toolResponse = new ToolResponse(callId, functionName,
+                "{\"error\": \"User explicitly REJECTED this tool execution.\"}");
+        chatSessionService.addMessage(sessionId,
+                ToolResponseMessage.builder().responses(List.of(toolResponse)).build());
+
         return advanceAgentLoop(sessionId);
     }
 
@@ -112,27 +113,26 @@ public class LlmOrchestratorService {
         int iterations = chatSessionService.incrementIterations(sessionId);
         if (iterations > maxIterations) {
             logger.warn("[RULE: Agent Loop] Max iterations ({}) exceeded for session: {}", maxIterations, sessionId);
-            return new ChatResponseDTO("ERROR", "Error: Maximum agent iterations reached. Transitioning to manual control.", null);
+            return new ChatResponseDTO("ERROR",
+                    "Error: Maximum agent iterations reached. Transitioning to manual control.", null);
         }
 
         List<Message> currentHistory = new ArrayList<>(chatSessionService.getMessages(sessionId));
 
         Set<String> toolNames = toolRegistryService.getAvailableToolNames();
-        
+
         OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .functions(toolNames)
-                // proxyToolCalls=true means Spring AI passes the tool call back to the client
-                // instead of auto-executing, enabling our HITL flow
-                .proxyToolCalls(true)
+                .toolNames(toolNames)
                 .build();
 
         // [REASONING] Goal: Perform the next step in the agent reasoning loop.
-        // We need to decide whether to continue calling tools or provide a final answer.
-        logger.info("[REASONING] Session {}: Deciding next balanced step. History size: {}, Available tools: {}", 
+        // We need to decide whether to continue calling tools or provide a final
+        // answer.
+        logger.info("[REASONING] Session {}: Deciding next balanced step. History size: {}, Available tools: {}",
                 sessionId, currentHistory.size(), toolNames.size());
 
         Prompt prompt = new Prompt(currentHistory, options);
-        
+
         // [RULE: LLM Logging] Log rendered prompt (full history)
         try {
             String fullPrompt = currentHistory.stream()
@@ -144,9 +144,9 @@ public class LlmOrchestratorService {
         }
 
         logger.info("Sending request to LLM [session: {}]...", sessionId);
-        
+
         ChatResponse response = chatModel.call(prompt);
-        
+
         // [RULE: LLM Logging] Log full JSON response
         try {
             String jsonResponse = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(response);
@@ -157,24 +157,26 @@ public class LlmOrchestratorService {
 
         Generation generation = response.getResult();
         AssistantMessage assistantMessage = generation.getOutput();
-        
+
         // Add assistant's response to memory
         chatSessionService.addMessage(sessionId, assistantMessage);
 
         // Check if the LLM wants to call a tool (intercepted via proxy)
         if (assistantMessage.hasToolCalls()) {
             List<ToolCallRequest> requests = assistantMessage.getToolCalls().stream()
-                .map(call -> {
-                    try {
-                        JsonNode argsNode = objectMapper.readTree(call.arguments());
-                        logger.info("LLM requested tool call [session: {}]: {} with args: {}", sessionId, call.name(), argsNode);
-                        return new ToolCallRequest(call.id(), call.name(), argsNode);
-                    } catch (Exception e) {
-                        logger.error("Failed to parse tool arguments for {} [session: {}]: {}", call.name(), sessionId, call.arguments(), e);
-                        return new ToolCallRequest(call.id(), call.name(), objectMapper.createObjectNode());
-                    }
-                })
-                .collect(Collectors.toList());
+                    .map(call -> {
+                        try {
+                            JsonNode argsNode = objectMapper.readTree(call.arguments());
+                            logger.info("LLM requested tool call [session: {}]: {} with args: {}", sessionId,
+                                    call.name(), argsNode);
+                            return new ToolCallRequest(call.id(), call.name(), argsNode);
+                        } catch (Exception e) {
+                            logger.error("Failed to parse tool arguments for {} [session: {}]: {}", call.name(),
+                                    sessionId, call.arguments(), e);
+                            return new ToolCallRequest(call.id(), call.name(), objectMapper.createObjectNode());
+                        }
+                    })
+                    .collect(Collectors.toList());
 
             return new ChatResponseDTO("TOOL_CALL", assistantMessage.getText(), requests);
         }

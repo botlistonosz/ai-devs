@@ -1,7 +1,8 @@
 package dev.aidevs.agent.service;
 
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.InMemoryChatMemory;
+import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.stereotype.Service;
 
@@ -15,11 +16,13 @@ public class ChatSessionService {
     private final Map<String, Integer> iterationCounts = new ConcurrentHashMap<>();
 
     public ChatSessionService() {
-        this.chatMemory = new InMemoryChatMemory();
+        this.chatMemory = MessageWindowChatMemory.builder()
+                .chatMemoryRepository(new InMemoryChatMemoryRepository())
+                .build();
     }
 
     public int incrementIterations(String sessionId) {
-        return iterationCounts.merge(sessionId, 1, Integer::sum);
+        return iterationCounts.merge(sessionId, 1, (oldVal, newVal) -> oldVal + newVal);
     }
 
     public int getIterations(String sessionId) {
@@ -39,7 +42,7 @@ public class ChatSessionService {
     }
 
     public List<Message> getMessages(String sessionId) {
-        return chatMemory.get(sessionId, 100);
+        return chatMemory.get(sessionId);
     }
     
     public void clear(String sessionId) {
