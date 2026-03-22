@@ -29,6 +29,11 @@ public class CheckPackageTool implements Tool {
     }
 
     @Override
+    public String schemaPath() {
+        return "modules/s1e3/schemas/check_package.json";
+    }
+
+    @Override
     public JsonNode execute(JsonNode args) {
         try {
             String token = httpHelper.getApiToken();

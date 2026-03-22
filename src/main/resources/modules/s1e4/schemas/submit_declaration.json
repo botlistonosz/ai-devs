@@ -1,0 +1,14 @@
+{
+  "type": "function",
+  "function": {
+    "name": "submit_declaration",
+    "description": "Submits the final formatted SPK declaration to the verification endpoint.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "declaration": { "type": "string", "description": "The exact formatted declaration string returned by fill_declaration" }
+      },
+      "required": ["declaration"]
+    }
+  }
+}

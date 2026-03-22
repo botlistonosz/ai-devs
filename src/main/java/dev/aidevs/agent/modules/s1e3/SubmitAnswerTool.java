@@ -34,6 +34,11 @@ public class SubmitAnswerTool implements Tool {
     }
 
     @Override
+    public String schemaPath() {
+        return "modules/s1e3/schemas/submit_answer.json";
+    }
+
+    @Override
     public JsonNode execute(JsonNode args) {
         try {
             String token = httpHelper.getApiToken();

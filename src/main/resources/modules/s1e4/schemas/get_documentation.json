@@ -1,0 +1,12 @@
+{
+  "type": "function",
+  "function": {
+    "name": "get_documentation",
+    "description": "Fetches the full content of the SPK documentation if you need more details about rules, routes, categories, or edge cases. Do not hesitate to use it if the user asks a complex question about SPK.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    }
+  }
+}

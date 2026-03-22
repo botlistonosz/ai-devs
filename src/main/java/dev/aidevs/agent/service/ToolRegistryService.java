@@ -37,7 +37,7 @@ public class ToolRegistryService {
 
     public List<org.springframework.ai.tool.ToolCallback> getToolCallbacks() {
         return tools.values().stream().map(tool -> {
-            String schemaPath = "modules/s1e3/schemas/" + tool.name() + ".json";
+            String schemaPath = tool.schemaPath();
             String description = "Tool for " + tool.name();
             String inputSchema = "{}";
             try {

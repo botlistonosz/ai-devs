@@ -64,7 +64,11 @@ document.addEventListener('DOMContentLoaded', () => {
         appendMessage('user-msg', text);
         userInput.value = '';
         
-        sendChatRequest('/api/chat', { message: text });
+        const taskSelect = document.getElementById('task-select');
+        const selectedTask = taskSelect ? taskSelect.value : 's1e3';
+        const endpoint = selectedTask === 's1e4' ? '/api/s1e4/chat' : '/api/chat';
+        
+        sendChatRequest(endpoint, { message: text });
     });
 
     function sendChatRequest(url, body) {

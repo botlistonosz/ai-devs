@@ -19,7 +19,4 @@ agent:
   max-iterations: 15
   api-token: ${AI_DEV_API_TOKEN}
 
-logging:
-  level:
-    dev.aidevs.agent: DEBUG
-    org.springframework.ai: INFO
+

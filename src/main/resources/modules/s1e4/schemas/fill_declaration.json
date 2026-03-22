@@ -1,0 +1,24 @@
+{
+  "type": "function",
+  "function": {
+    "name": "fill_declaration",
+    "description": "Fills out and saves the SPK package declaration. Returns the formatted declaration string which you must then pass to submit_declaration.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "description": "YYYY-MM-DD" },
+        "departure_city": { "type": "string" },
+        "sender_id": { "type": "string" },
+        "arrival_city": { "type": "string" },
+        "route": { "type": "string", "description": "Route code, e.g. M-01 or R-04" },
+        "category": { "type": "string", "description": "A/B/C/D/E" },
+        "description": { "type": "string", "description": "Brief description of contents, max 200 chars" },
+        "weight_kg": { "type": "string" },
+        "wdp": { "type": "string", "description": "Declared value (WDP)" },
+        "special_notes": { "type": "string", "description": "Any special notes or empty string" },
+        "fee_pp": { "type": "string", "description": "Calculated fee in PP (Punkt Pracy)" }
+      },
+      "required": ["date", "departure_city", "sender_id", "arrival_city", "route", "category", "description", "weight_kg", "wdp", "special_notes", "fee_pp"]
+    }
+  }
+}

@@ -10,8 +10,14 @@ public interface Tool {
 
     /**
      * Executes the tool with the given arguments.
+     * 
      * @param args The JSON arguments provided by the LLM.
      * @return The result as a JSON node.
      */
     JsonNode execute(JsonNode args);
+
+    /**
+     * @return The path to the JSON schema describing this tool.
+     */
+    String schemaPath();
 }
