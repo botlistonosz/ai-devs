@@ -1,0 +1,25 @@
+{
+  "type": "function",
+  "function": {
+    "name": "redirect_package",
+    "description": "Redirects a package to a new destination using a security code via the central logistic system API.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "packageid": {
+          "type": "string",
+          "description": "The ID of the package to redirect, e.g. PKG12345678"
+        },
+        "destination": {
+          "type": "string",
+          "description": "The new destination for the package, e.g. PWR3847PL"
+        },
+        "code": {
+          "type": "string",
+          "description": "The security code required to redirect the package."
+        }
+      },
+      "required": ["packageid", "destination", "code"]
+    }
+  }
+}

@@ -98,6 +98,13 @@ public class LlmOrchestratorService {
         return advanceAgentLoop(sessionId);
     }
 
+    public ChatResponseDTO handleToolApprovals(String sessionId, List<ToolResponse> toolResponses) {
+        logger.info("Bulk tool approvals [session: {}] for {} tools", sessionId, toolResponses.size());
+        chatSessionService.addMessage(sessionId,
+                ToolResponseMessage.builder().responses(toolResponses).build());
+        return advanceAgentLoop(sessionId);
+    }
+
     public ChatResponseDTO handleToolRejection(String sessionId, String callId, String functionName) {
         logger.info("Tool rejection [session: {}] for '{}' (callId: {})", sessionId, functionName, callId);
         // Feed back to the LLM that the user rejected the operation
@@ -122,7 +129,8 @@ public class LlmOrchestratorService {
         Set<String> toolNames = toolRegistryService.getAvailableToolNames();
 
         OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .toolNames(toolNames)
+                .toolCallbacks(toolRegistryService.getToolCallbacks())
+                .internalToolExecutionEnabled(false)
                 .build();
 
         // [REASONING] Goal: Perform the next step in the agent reasoning loop.

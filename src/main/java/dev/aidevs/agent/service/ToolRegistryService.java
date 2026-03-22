@@ -35,6 +35,37 @@ public class ToolRegistryService {
         return tools.keySet();
     }
 
+    public List<org.springframework.ai.tool.ToolCallback> getToolCallbacks() {
+        return tools.values().stream().map(tool -> {
+            String schemaPath = "modules/s1e3/schemas/" + tool.name() + ".json";
+            String description = "Tool for " + tool.name();
+            String inputSchema = "{}";
+            try {
+                org.springframework.core.io.ClassPathResource resource = new org.springframework.core.io.ClassPathResource(schemaPath);
+                try (java.io.Reader reader = new java.io.InputStreamReader(resource.getInputStream(), java.nio.charset.StandardCharsets.UTF_8)) {
+                    String json = org.springframework.util.FileCopyUtils.copyToString(reader);
+                    JsonNode node = objectMapper.readTree(json);
+                    description = node.path("function").path("description").asText(description);
+                    inputSchema = node.path("function").path("parameters").toString();
+                }
+            } catch (Exception e) {
+                logger.warn("Could not load schema for {}: {}", tool.name(), e.getMessage());
+            }
+
+            return org.springframework.ai.tool.function.FunctionToolCallback.builder(tool.name(), (String args) -> {
+                try {
+                    return executeTool(tool.name(), objectMapper.readTree(args)).toString();
+                } catch (Exception e) {
+                    return "{\"error\":\"" + e.getMessage() + "\"}";
+                }
+            })
+            .description(description)
+            .inputType(String.class)
+            .inputSchema(inputSchema)
+            .build();
+        }).collect(Collectors.toList());
+    }
+
     public JsonNode executeTool(String functionName, JsonNode args) {
         Tool tool = tools.get(functionName);
         if (tool == null) {

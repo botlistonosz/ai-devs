@@ -1,0 +1,17 @@
+{
+  "type": "function",
+  "function": {
+    "name": "check_package",
+    "description": "Checks the status or information of a package using the central logistic system API.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "packageid": {
+          "type": "string",
+          "description": "The ID of the package to check, e.g. PKG12345678"
+        }
+      },
+      "required": ["packageid"]
+    }
+  }
+}
